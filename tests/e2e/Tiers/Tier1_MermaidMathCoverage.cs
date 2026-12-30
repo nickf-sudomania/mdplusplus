@@ -102,7 +102,7 @@ namespace MDPlus.E2E.Tiers
             // F11: Inline Math Baseline & Margin Calibration
             RunTest("Tier1", "F11.1: InlineUIContainer BaselineAlignment set to Center", TestF11_1_InlineContainerBaselineCenter);
             RunTest("Tier1", "F11.2: Calibrated zero-sum margin (1, vOffset, 1, -vOffset) applied", TestF11_2_CalibratedZeroSumMargin);
-            RunTest("Tier1", "F11.3: Vertical offset scaling formula (vOffset = round(fontSize * 2.5/14.5, 1))", TestF11_3_VOffsetScalingFormula);
+            RunTest("Tier1", "F11.3: Vertical offset scaling formula (vOffset = round(fontSize * 0.8/15.0, 1))", TestF11_3_VOffsetScalingFormula);
             RunTest("Tier1", "F11.4: Net vertical margin sum equals zero (no line-height expansion)", TestF11_4_ZeroNetLineHeightExpansion);
             RunTest("Tier1", "F11.5: Transparent math container with MathTag metadata", TestF11_5_TransparentContainerAndMathTag);
 
@@ -110,7 +110,7 @@ namespace MDPlus.E2E.Tiers
             RunTest("Tier1", "F12.1: Paragraph context with LineHeight=24 optical vertical centering", TestF12_1_ParagraphLineHeight24);
             RunTest("Tier1", "F12.2: ListItem context with LineHeight=NaN uniform line step", TestF12_2_ListItemLineHeightNaN);
             RunTest("Tier1", "F12.3: Heading context (H1-H6) ambient font size propagation", TestF12_3_HeadingFontPropagation);
-            RunTest("Tier1", "F12.4: Heading H1 math border margin scaling to (4.5, -4.5)", TestF12_4_H1LargeFontMargin);
+            RunTest("Tier1", "F12.4: Heading H1 math border margin scaling to (1.4, -1.4)", TestF12_4_H1LargeFontMargin);
             RunTest("Tier1", "F12.5: Zero clipping on large operators (\\int, \\sum) and fractions", TestF12_5_ZeroClippingLargeOperators);
 
             // F13: Query 2 Financial Schema Validation
@@ -901,20 +901,21 @@ namespace MDPlus.E2E.Tiers
             AssertTrue(mathElem is Border, "Inline math must be wrapped in a Border container");
             var border = (Border)mathElem;
 
-            AssertEqual(-1.0, border.Margin.Top, "Top margin must be -1.0");
-            AssertEqual(1.0, border.Margin.Bottom, "Bottom margin must be 1.0");
+            AssertEqual(0.8, border.Margin.Top, "Top margin must be 0.8");
+            AssertEqual(-0.8, border.Margin.Bottom, "Bottom margin must be -0.8");
+            AssertTrue(double.IsNaN(TextBlock.GetLineHeight(border)), "Math border must reset inherited LineHeight to NaN");
         }
 
         private static void TestF11_3_VOffsetScalingFormula()
         {
-            // vOffset = Math.Round(effectiveFontSize * (-1.0 / 15.0), 1)
+            // vOffset = Math.Round(effectiveFontSize * (0.8 / 15.0), 1)
             double size1 = 15.0;
-            double expected1 = Math.Round(size1 * (-1.0 / 15.0), 1);
-            AssertEqual(-1.0, expected1);
+            double expected1 = Math.Round(size1 * (0.8 / 15.0), 1);
+            AssertEqual(0.8, expected1);
 
             double size2 = 30.0;
-            double expected2 = Math.Round(size2 * (-1.0 / 15.0), 1);
-            AssertEqual(-2.0, expected2);
+            double expected2 = Math.Round(size2 * (0.8 / 15.0), 1);
+            AssertEqual(1.6, expected2);
         }
 
         private static void TestF11_4_ZeroNetLineHeightExpansion()
@@ -979,7 +980,7 @@ namespace MDPlus.E2E.Tiers
             var uic = para.Inlines.OfType<InlineUIContainer>().FirstOrDefault();
             AssertNotNull(uic, "Heading math must produce InlineUIContainer");
             var border = (Border)uic!.Child;
-            AssertTrue(border.Margin.Top < 0, "Heading math margin must scale negatively with ambient font size");
+            AssertTrue(border.Margin.Top > 0.8, "Heading math margin must scale positively with ambient font size");
         }
 
         private static void TestF12_4_H1LargeFontMargin()
@@ -992,9 +993,9 @@ namespace MDPlus.E2E.Tiers
             var para = (Paragraph)flowDoc.Blocks.FirstBlock!;
             var uic = para.Inlines.OfType<InlineUIContainer>().First();
             var border = (Border)uic.Child;
-            // Ambient font size for H1 is 26 -> vOffset = round(26 * -1.0/15.0, 1) = round(-1.733, 1) = -1.7
-            AssertEqual(-1.7, border.Margin.Top);
-            AssertEqual(1.7, border.Margin.Bottom);
+            // Ambient font size for H1 is 26 -> vOffset = round(26 * 0.8/15.0, 1) = round(1.387, 1) = 1.4
+            AssertEqual(1.4, border.Margin.Top);
+            AssertEqual(-1.4, border.Margin.Bottom);
         }
 
         private static void TestF12_5_ZeroClippingLargeOperators()
@@ -1014,32 +1015,32 @@ namespace MDPlus.E2E.Tiers
         {
             var elem = LatexMathRenderer.RenderMath("ROIC > 18\\%", ThemePalette.GitHubDark, 14.5, isDisplay: false);
             var border = (Border)elem;
-            AssertEqual(-1.0, border.Margin.Top);
-            AssertEqual(1.0, border.Margin.Bottom);
+            AssertEqual(0.8, border.Margin.Top);
+            AssertEqual(-0.8, border.Margin.Bottom);
         }
 
         private static void TestF13_2_LeadingInequalityFormula()
         {
             var elem = LatexMathRenderer.RenderMath("> 18\\%", ThemePalette.GitHubDark, 14.5, isDisplay: false);
             var border = (Border)elem;
-            AssertEqual(-1.0, border.Margin.Top);
-            AssertEqual(1.0, border.Margin.Bottom);
+            AssertEqual(0.8, border.Margin.Top);
+            AssertEqual(-0.8, border.Margin.Bottom);
         }
 
         private static void TestF13_3_SignedComparisonFormula()
         {
             var elem = LatexMathRenderer.RenderMath("\\ge +1.5\\%", ThemePalette.GitHubDark, 14.5, isDisplay: false);
             var border = (Border)elem;
-            AssertEqual(-1.0, border.Margin.Top);
-            AssertEqual(1.0, border.Margin.Bottom);
+            AssertEqual(0.8, border.Margin.Top);
+            AssertEqual(-0.8, border.Margin.Bottom);
         }
 
         private static void TestF13_4_MultiplicationFormula()
         {
             var elem = LatexMathRenderer.RenderMath("\\le 30\\times", ThemePalette.GitHubDark, 14.5, isDisplay: false);
             var border = (Border)elem;
-            AssertEqual(-1.0, border.Margin.Top);
-            AssertEqual(1.0, border.Margin.Bottom);
+            AssertEqual(0.8, border.Margin.Top);
+            AssertEqual(-0.8, border.Margin.Bottom);
         }
 
         private static void TestF13_5_FullQuery2MarkdownDocument()

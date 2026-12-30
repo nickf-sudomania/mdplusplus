@@ -1,6 +1,15 @@
 # MDPlus Release Notes
 
-## Version 1.15.4 (Latest)
+## Version 1.15.5 (Latest)
+
+See [docs/RELEASE_NOTES_v1.15.5.md](docs/RELEASE_NOTES_v1.15.5.md) for full details.
+
+### Highlights
+- **Inline Code, HTML & Math Baseline Alignment:** Fixed inherited `FlowDocument.LineHeight = 24` bloat inside `InlineUIContainer` elements and recalibrated vertical offset margins so dates, tickers, metrics, HTML `<code>`/`<kbd>`, image placeholders, and inline LaTeX math align cleanly with surrounding prose.
+- **Heading Font-Size Scaling:** Forwarded `ambientFontSize` to HTML inline elements and updated default `ConvertInline` font size from `14.5` to `15.0` to match `FlowDocument.FontSize`.
+- **Regression Coverage:** Added `TestInlineCodeBaselineAndLineHeightIsolation` covering paragraphs, lists, callouts, headings H1–H6, tables, compact pill height, `24.0` line-step invariance, and rendered baseline alignment.
+
+## Version 1.15.4
 
 See [docs/RELEASE_NOTES_v1.15.4.md](docs/RELEASE_NOTES_v1.15.4.md) for full details.
 

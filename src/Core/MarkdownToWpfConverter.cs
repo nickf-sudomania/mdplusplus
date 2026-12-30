@@ -819,7 +819,7 @@ namespace MDPlus.Core
             return new BlockUIContainer(line);
         }
 
-        private Inline? ConvertInline(MarkdownInline inline) => ConvertInline(inline, 14.5);
+        private Inline? ConvertInline(MarkdownInline inline) => ConvertInline(inline, 15.0);
 
         private Inline? ConvertInline(MarkdownInline inline, double ambientFontSize)
         {
@@ -881,7 +881,7 @@ namespace MDPlus.Core
 
                 case CodeInline code:
                     double codeFontSize = Math.Max(10.0, Math.Round(ambientFontSize * (13.0 / 15.0), 1));
-                    double codeVOffset = Math.Round(ambientFontSize * (-1.0 / 15.0), 1);
+                    double codeVOffset = Math.Round(ambientFontSize * (1.7 / 15.0), 1);
                     var codeBorder = new Border
                     {
                         Background = _codeBgBrush,
@@ -892,11 +892,13 @@ namespace MDPlus.Core
                         Margin = new Thickness(2, codeVOffset, 2, -codeVOffset),
                         VerticalAlignment = VerticalAlignment.Center
                     };
+                    TextBlock.SetLineHeight(codeBorder, double.NaN);
                     var codeText = new TextBlock
                     {
                         Text = code.Code,
                         FontFamily = new FontFamily("Cascadia Code, Consolas, Courier New, monospace"),
                         FontSize = codeFontSize,
+                        LineHeight = double.NaN,
                         Foreground = _textBrush,
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -971,7 +973,8 @@ namespace MDPlus.Core
                             html,
                             _palette,
                             onNavigate: HandleNavigation,
-                            convertChild: c => ConvertInline(c, ambientFontSize));
+                            convertChild: c => ConvertInline(c, ambientFontSize),
+                            ambientFontSize: ambientFontSize);
                     }
                     else
                     {
@@ -1057,11 +1060,13 @@ namespace MDPlus.Core
                 Padding = new Thickness(8, 4, 8, 4),
                 Margin = new Thickness(2, 0, 2, 0)
             };
+            TextBlock.SetLineHeight(border, double.NaN);
             var placeholderText = new TextBlock
             {
                 Text = "🖼 " + (string.IsNullOrEmpty(img.AltText) ? img.Url : img.AltText),
                 Foreground = _mutedBrush,
-                FontSize = 12
+                FontSize = 12,
+                LineHeight = double.NaN
             };
             border.Child = placeholderText;
             return new InlineUIContainer(border) { BaselineAlignment = BaselineAlignment.Center };

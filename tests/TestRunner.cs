@@ -183,6 +183,7 @@ namespace MDPlus.Tests
             RunTest("Empirical Performance Benchmark: LaTeX & HTML Zero-Overhead", TestEmpiricalPerformanceBenchmarkWithLatexAndHtmlPlugins);
             RunTest("LaTeX and HTML Edge Cases, Regression Guards & Symbol Typography", TestLatexAndHtmlEdgeCasesAndRegressions);
             RunTest("Measure Baseline Alignment", TestMeasureBaselineAlignment);
+            RunTest("Inline Code, HTML Code/Kbd & Placeholder LineHeight Isolation & Baseline Alignment", TestInlineCodeBaselineAndLineHeightIsolation);
             RunTest("Inline Math Query 2 Typographic Baseline & Optical Layout", TestInlineMathQuery2TypographicBaselineLayout);
             RunTest("Inline Math Adversarial Typography Stress (Challenger M1-1)", TestInlineMathAdversarialTypographyStress);
             RunTest("Empirical Challenge M1-2: Line Height Invariance & Heading Typography", TestChallengerM1_2LineHeightAndHeadingTypography);
@@ -3655,14 +3656,16 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
 
         private static void TestMeasureBaselineAlignment()
         {
-            // 1. Verify LatexMathRenderer inline container margin and alignment
+            // 1. Verify LatexMathRenderer inline container margin, LineHeight isolation, and alignment
             var mathInlineElem = LatexMathRenderer.RenderMath("A = k \\times B", ThemePalette.GitHubDark, 14.5, isDisplay: false);
             Assert(mathInlineElem is Border, "Inline math element must be wrapped in a Border container");
             var mathBorder = (Border)mathInlineElem;
-            Assert(mathBorder.Margin.Top == -1.0 && mathBorder.Margin.Bottom == 1.0,
-                $"Inline math border must have calibrated baseline margin (-1.0, 1.0), got ({mathBorder.Margin.Top}, {mathBorder.Margin.Bottom})");
+            Assert(double.IsNaN(TextBlock.GetLineHeight(mathBorder)),
+                "Inline math border must reset inherited LineHeight to NaN");
+            Assert(mathBorder.Margin.Top == 0.8 && mathBorder.Margin.Bottom == -0.8,
+                $"Inline math border must have calibrated baseline margin (0.8, -0.8), got ({mathBorder.Margin.Top}, {mathBorder.Margin.Bottom})");
 
-            // 2. Verify MarkdownToWpfConverter inline code span margin and baseline alignment
+            // 2. Verify MarkdownToWpfConverter inline code span margin, LineHeight isolation, and baseline alignment
             var parser = new MarkdownParser();
             var docCode = parser.Parse("Text `BaseDomainGenerator.get_applied_q` more text");
             var converter = new MarkdownToWpfConverter("", ThemePalette.GitHubDark, enableLatex: true, enableHtml: true);
@@ -3673,8 +3676,12 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             Assert(uicCode!.BaselineAlignment == BaselineAlignment.Center, "Inline code container must have BaselineAlignment.Center");
             Assert(uicCode.Child is Border, "Inline code container child must be a Border");
             var codeBorder = (Border)uicCode.Child!;
-            Assert(codeBorder.Margin.Top == -1.0 && codeBorder.Margin.Bottom == 1.0,
-                $"Inline code border must have calibrated baseline margin (-1.0, 1.0), got ({codeBorder.Margin.Top}, {codeBorder.Margin.Bottom})");
+            Assert(double.IsNaN(TextBlock.GetLineHeight(codeBorder)),
+                "Inline code border must reset inherited LineHeight to NaN");
+            Assert(double.IsNaN(((TextBlock)codeBorder.Child).LineHeight),
+                "Inline code TextBlock must reset inherited LineHeight to NaN");
+            Assert(codeBorder.Margin.Top == 1.7 && codeBorder.Margin.Bottom == -1.7,
+                $"Inline code border must have calibrated baseline margin (1.7, -1.7), got ({codeBorder.Margin.Top}, {codeBorder.Margin.Bottom})");
 
             // 3. Verify MarkdownToWpfConverter inline math span margin and baseline alignment
             var docMath = parser.Parse("Ratio ($A = k \\times B$, find $A$).");
@@ -3687,11 +3694,13 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
                 Assert(uicMath.BaselineAlignment == BaselineAlignment.Center, "Inline math container must have BaselineAlignment.Center");
                 Assert(uicMath.Child is Border, "Inline math container child must be a Border");
                 var mb = (Border)uicMath.Child;
-                Assert(mb.Margin.Top == -1.0 && mb.Margin.Bottom == 1.0,
-                    $"Inline math border must have calibrated baseline margin (-1.0, 1.0), got ({mb.Margin.Top}, {mb.Margin.Bottom})");
+                Assert(double.IsNaN(TextBlock.GetLineHeight(mb)),
+                    "Inline math border must reset inherited LineHeight to NaN");
+                Assert(mb.Margin.Top == 0.8 && mb.Margin.Bottom == -0.8,
+                    $"Inline math border must have calibrated baseline margin (0.8, -0.8), got ({mb.Margin.Top}, {mb.Margin.Bottom})");
             }
 
-            // 3b. Verify heading font size propagation to inline math (H1 font 26 -> vOffset -1.7)
+            // 3b. Verify heading font size propagation to inline math (H1 font 26 -> vOffset 1.4)
             var docHeadingMath = parser.Parse("# Heading with $x + y = z$ math");
             var flowDocHeading = converter.Convert(docHeadingMath);
             var headingPara = (Paragraph)flowDocHeading.Blocks.FirstBlock!;
@@ -3699,8 +3708,8 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             Assert(uicHeadingMath != null, "Heading inline math must produce InlineUIContainer");
             Assert(uicHeadingMath!.BaselineAlignment == BaselineAlignment.Center, "Heading inline math must have BaselineAlignment.Center");
             var headingMb = (Border)uicHeadingMath.Child;
-            Assert(headingMb.Margin.Top == -1.7 && headingMb.Margin.Bottom == 1.7,
-                $"Heading H1 math border must scale margin to (-1.7, 1.7), got ({headingMb.Margin.Top}, {headingMb.Margin.Bottom})");
+            Assert(headingMb.Margin.Top == 1.4 && headingMb.Margin.Bottom == -1.4,
+                $"Heading H1 math border must scale margin to (1.4, -1.4), got ({headingMb.Margin.Top}, {headingMb.Margin.Bottom})");
 
             // 4. Verify HtmlWpfRenderer kbd and code tags
             var kbdInline = new HtmlInline { RawHtml = "<kbd>Ctrl</kbd>", Tag = "kbd", Content = "Ctrl" };
@@ -3709,8 +3718,12 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             var uicKbd = (InlineUIContainer)kbdResult;
             Assert(uicKbd.BaselineAlignment == BaselineAlignment.Center, "HTML kbd container must have BaselineAlignment.Center");
             var kbdBorder = (Border)uicKbd.Child;
-            Assert(kbdBorder.Margin.Top == -1.0 && kbdBorder.Margin.Bottom == 1.0,
-                $"HTML kbd border must have calibrated baseline margin (-1.0, 1.0), got ({kbdBorder.Margin.Top}, {kbdBorder.Margin.Bottom})");
+            Assert(double.IsNaN(TextBlock.GetLineHeight(kbdBorder)),
+                "HTML kbd border must reset inherited LineHeight to NaN");
+            Assert(double.IsNaN(((TextBlock)kbdBorder.Child).LineHeight),
+                "HTML kbd TextBlock must reset inherited LineHeight to NaN");
+            Assert(kbdBorder.Margin.Top == 1.7 && kbdBorder.Margin.Bottom == -1.7,
+                $"HTML kbd border must have calibrated baseline margin (1.7, -1.7), got ({kbdBorder.Margin.Top}, {kbdBorder.Margin.Bottom})");
 
             var htmlCodeInline = new HtmlInline { RawHtml = "<code>test</code>", Tag = "code", Content = "test" };
             var htmlCodeResult = HtmlWpfRenderer.RenderHtmlInline(htmlCodeInline, ThemePalette.GitHubDark, null, null);
@@ -3718,8 +3731,12 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             var uicHtmlCode = (InlineUIContainer)htmlCodeResult;
             Assert(uicHtmlCode.BaselineAlignment == BaselineAlignment.Center, "HTML code container must have BaselineAlignment.Center");
             var htmlCodeBorder = (Border)uicHtmlCode.Child;
-            Assert(htmlCodeBorder.Margin.Top == -1.0 && htmlCodeBorder.Margin.Bottom == 1.0,
-                $"HTML code border must have calibrated baseline margin (-1.0, 1.0), got ({htmlCodeBorder.Margin.Top}, {htmlCodeBorder.Margin.Bottom})");
+            Assert(double.IsNaN(TextBlock.GetLineHeight(htmlCodeBorder)),
+                "HTML code border must reset inherited LineHeight to NaN");
+            Assert(double.IsNaN(((TextBlock)htmlCodeBorder.Child).LineHeight),
+                "HTML code TextBlock must reset inherited LineHeight to NaN");
+            Assert(htmlCodeBorder.Margin.Top == 1.7 && htmlCodeBorder.Margin.Bottom == -1.7,
+                $"HTML code border must have calibrated baseline margin (1.7, -1.7), got ({htmlCodeBorder.Margin.Top}, {htmlCodeBorder.Margin.Bottom})");
 
             // 5. Render full user scenario directly using production converter to generate final visual verification artifact
             string userMarkdown =
@@ -3746,6 +3763,165 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             rtb.UpdateLayout();
 
             Assert(rtb.ActualWidth > 0 && rtb.ActualHeight > 0, "RichTextBox layout measurement must succeed for baseline-aligned document");
+        }
+
+        private static void TestInlineCodeBaselineAndLineHeightIsolation()
+        {
+            var parser = new MarkdownParser();
+            var converter = new MarkdownToWpfConverter("", ThemePalette.GitHubDark, enableLatex: true, enableHtml: true);
+
+            // 1. Validate LineHeight isolation and zero-sum scaled margins across all markdown contexts
+            string allContextsMd =
+                "# H1 Ticker `AAPL`\n" +
+                "## H2 Ticker `AMZN`\n" +
+                "### H3 Ticker `NVDA`\n" +
+                "#### H4 Ticker `AMD`\n" +
+                "##### H5 Ticker `TSM`\n" +
+                "###### H6 Ticker `INTC`\n\n" +
+                "Paragraph with `2026-09-26`, <code>html_code</code>, <kbd>Ctrl</kbd>, and ![missing](nonexistent_placeholder.png).\n\n" +
+                "* FY2026 (ended `2026-09-26`): filed `2026-11-03` — Rev `$478,834M`.\n\n" +
+                "> [!NOTE]\n" +
+                "> Note pill `00007-w6p` and `gemini-4-neon`.\n\n" +
+                "> [!TIP]\n" +
+                "> Tip pill `neon-low + helium-med`.\n\n" +
+                "| Ticker | Price |\n" +
+                "|---|---|\n" +
+                "| `NVDA` | `$1,905.84B` |";
+
+            var doc = parser.Parse(allContextsMd);
+            var flowDoc = converter.Convert(doc);
+
+            var allPillContainers = new List<(InlineUIContainer uic, double expectedFontSize)>();
+            void CollectFromBlock(Block block, double ambientFont)
+            {
+                if (block is Paragraph p)
+                {
+                    double pFont = p.ReadLocalValue(TextElement.FontSizeProperty) != DependencyProperty.UnsetValue ? p.FontSize : ambientFont;
+                    void CollectFromInlines(InlineCollection inlines)
+                    {
+                        foreach (var inl in inlines)
+                        {
+                            if (inl is InlineUIContainer uic)
+                            {
+                                allPillContainers.Add((uic, pFont));
+                            }
+                            else if (inl is Span s)
+                            {
+                                CollectFromInlines(s.Inlines);
+                            }
+                        }
+                    }
+                    CollectFromInlines(p.Inlines);
+                }
+                else if (block is Section sec)
+                {
+                    foreach (var child in sec.Blocks) CollectFromBlock(child, ambientFont);
+                }
+                else if (block is List list)
+                {
+                    foreach (var item in list.ListItems)
+                        foreach (var child in item.Blocks) CollectFromBlock(child, ambientFont);
+                }
+                else if (block is Table table)
+                {
+                    foreach (var rg in table.RowGroups)
+                        foreach (var row in rg.Rows)
+                            foreach (var cell in row.Cells)
+                                foreach (var child in cell.Blocks) CollectFromBlock(child, ambientFont);
+                }
+            }
+            foreach (var b in flowDoc.Blocks) CollectFromBlock(b, 15.0);
+
+            Assert(allPillContainers.Count >= 14, $"Expected at least 14 inline containers across all contexts, found {allPillContainers.Count}");
+            foreach (var (uic, ambientFont) in allPillContainers)
+            {
+                Assert(uic.BaselineAlignment == BaselineAlignment.Center, "Inline container must use BaselineAlignment.Center");
+                Assert(uic.Child is Border, "Inline pill/placeholder child must be a Border");
+                var border = (Border)uic.Child!;
+                Assert(border.Child is TextBlock, "Inline pill/placeholder Border child must be a TextBlock");
+                var tb = (TextBlock)border.Child!;
+
+                Assert(double.IsNaN(TextBlock.GetLineHeight(border)),
+                    $"Border for '{tb.Text}' must isolate LineHeight with double.NaN");
+                Assert(double.IsNaN(tb.LineHeight),
+                    $"TextBlock for '{tb.Text}' must isolate LineHeight with double.NaN");
+                Assert(border.Margin.Top + border.Margin.Bottom == 0.0,
+                    $"Zero-sum vertical margin violated for '{tb.Text}': ({border.Margin.Top}, {border.Margin.Bottom})");
+
+                // Verify scaled positive vOffset for code pills and HTML kbd/code (skip image placeholder which has margin 0)
+                if (!tb.Text.StartsWith("🖼 "))
+                {
+                    double expectedVOffset = Math.Round(ambientFont * (1.7 / 15.0), 1);
+                    Assert(Math.Abs(border.Margin.Top - expectedVOffset) < 0.01,
+                        $"Pill '{tb.Text}' (ambient={ambientFont}) expected Margin.Top={expectedVOffset}, got {border.Margin.Top}");
+                }
+            }
+
+            // Verify round-trip serialization preserves inline code and HTML tags
+            string serialized = MarkdownSerializer.Serialize(flowDoc);
+            Assert(serialized.Contains("`2026-09-26`"), "Serialized markdown must preserve `2026-09-26`");
+            Assert(serialized.Contains("`AAPL`"), "Serialized markdown must preserve `AAPL`");
+            Assert(serialized.Contains("<code>html_code</code>"), "Serialized markdown must preserve <code>html_code</code>");
+            Assert(serialized.Contains("<kbd>Ctrl</kbd>"), "Serialized markdown must preserve <kbd>Ctrl</kbd>");
+
+            // 2. Real RichTextBox layout check: compact pill heights, 24.0 line-step invariance, and baseline alignment
+            string layoutMd =
+                "Line 1 plain reference text.\\\n" +
+                "Line 2 with date `2026-09-26` and ticker `AAPL` inline.\\\n" +
+                "Line 3 with `NVDA` and metric `$478,834M` inline.\\\n" +
+                "Line 4 plain reference text.";
+
+            var layoutDoc = converter.Convert(parser.Parse(layoutMd));
+            var rtb = new RichTextBox
+            {
+                Width = 850,
+                Document = layoutDoc,
+                IsReadOnly = true
+            };
+            rtb.Measure(new Size(850, 2000));
+            rtb.Arrange(new Rect(0, 0, 850, rtb.DesiredSize.Height));
+            rtb.UpdateLayout();
+
+            var layoutPara = layoutDoc.Blocks.OfType<Paragraph>().FirstOrDefault();
+            Assert(layoutPara != null, "Layout paragraph must exist");
+
+            // Check compact pill height (must NOT bloat to 28 DIPs / 24 DIP TextBlock)
+            var pillUics = layoutPara!.Inlines.OfType<InlineUIContainer>().ToList();
+            Assert(pillUics.Count == 4, $"Expected 4 inline code pills in layout paragraph, got {pillUics.Count}");
+            foreach (var uic in pillUics)
+            {
+                var border = (Border)uic.Child!;
+                var tb = (TextBlock)border.Child!;
+                Assert(border.ActualHeight > 0 && border.ActualHeight < 22.0,
+                    $"Pill '{tb.Text}' ActualHeight ({border.ActualHeight:F2}) must be compact (< 22 DIPs, no LineHeight=24 bloat)");
+                Assert(tb.ActualHeight > 0 && tb.ActualHeight < 18.0,
+                    $"Pill TextBlock '{tb.Text}' ActualHeight ({tb.ActualHeight:F2}) must be natural font height (< 18 DIPs)");
+            }
+
+            // Check consecutive line step invariance (24.0 DIPs across code-bearing and plain lines)
+            var lineRuns = layoutPara.Inlines.OfType<Run>().Where(r => r.Text.StartsWith("Line ")).ToList();
+            Assert(lineRuns.Count == 4, $"Expected 4 line runs, found {lineRuns.Count}");
+            var lineTops = lineRuns.Select(r => r.ContentStart.GetCharacterRect(LogicalDirection.Forward).Top).ToList();
+            for (int i = 0; i < lineTops.Count - 1; i++)
+            {
+                double step = lineTops[i + 1] - lineTops[i];
+                Assert(Math.Abs(step - 24.0) < 0.5,
+                    $"Line step {i + 1}->{i + 2} with inline code pills must stay ~24.0 DIPs, got {step:F2} DIPs");
+            }
+
+            // Check rendered codeText baseline does not float above adjacent prose on Line 2
+            var line2Run = lineRuns[1];
+            var line2Rect = line2Run.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+            var line2PillBorder = (Border)pillUics[0].Child!;
+            var line2CodeText = (TextBlock)line2PillBorder.Child!;
+            Point codeTextPos = line2CodeText.TranslatePoint(new Point(0, 0), rtb);
+            Assert(codeTextPos.Y >= line2Rect.Top,
+                $"Code TextBlock top ({codeTextPos.Y:F2}) must not float above prose line rect top ({line2Rect.Top:F2})");
+            double estimatedProseBaseline = line2Rect.Top + line2Rect.Height * (1.0791 / (1.0791 + 0.2510));
+            double estimatedCodeBaseline = codeTextPos.Y + line2CodeText.ActualHeight * (0.9277 / (0.9277 + 0.2344));
+            double baselineDelta = Math.Abs(estimatedCodeBaseline - estimatedProseBaseline);
+            Assert(baselineDelta <= 1.5,
+                $"Inline code baseline delta ({baselineDelta:F2} DIPs) must be <= 1.5 DIPs (code={estimatedCodeBaseline:F2}, prose={estimatedProseBaseline:F2})");
         }
 
         private static void TestInlineMathQuery2TypographicBaselineLayout()
@@ -3812,8 +3988,8 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
 
                 Assert(matchingUic.Child is Border, $"Expression '{keyExpr}' child must be a Border container");
                 var mathBorder = (Border)matchingUic.Child;
-                Assert(mathBorder.Margin.Top == -1.0 && mathBorder.Margin.Bottom == 1.0,
-                    $"Expression '{keyExpr}' margin must be calibrated to (1, -1.0, 1, 1.0), got ({mathBorder.Margin.Top}, {mathBorder.Margin.Bottom})");
+                Assert(mathBorder.Margin.Top == 0.8 && mathBorder.Margin.Bottom == -0.8,
+                    $"Expression '{keyExpr}' margin must be calibrated to (1, 0.8, 1, -0.8), got ({mathBorder.Margin.Top}, {mathBorder.Margin.Bottom})");
 
                 // Zero clipping assertion
                 Assert(mathBorder.ActualWidth > 0, $"Expression '{keyExpr}' ActualWidth must be > 0 (no horizontal clipping)");
@@ -3896,10 +4072,10 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
                 Assert(visualTopDelta <= 3.5,
                     $"Visual top delta for '{keyExpr}' must be <= 3.5 DIPs, got {visualTopDelta:F2} DIPs (borderTop={borderRect.Top:F2}, textTop={textRect.Top:F2})");
 
-                // Top bound non-elevation guard: formula must not sit higher than text Top - 3.5 DIPs (superscript elevation prevention)
-                Assert(borderRect.Top >= textRect.Top - 3.5,
+                // Top bound non-elevation guard: formula must not sit higher than text Top - 2.5 DIPs (superscript elevation prevention)
+                Assert(borderRect.Top >= textRect.Top - 2.5,
                     $"Non-elevation guard violated for '{keyExpr}': borderRect.Top ({borderRect.Top:F2}) is elevated above text Top ({textRect.Top:F2})");
-                Assert(mathRect.Top >= textRect.Top - 3.5,
+                Assert(mathRect.Top >= textRect.Top - 2.5,
                     $"Non-elevation guard violated for '{keyExpr}': mathRect.Top ({mathRect.Top:F2}) is elevated above text Top ({textRect.Top:F2})");
             }
 
@@ -4239,18 +4415,17 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             Assert(Math.Abs(textToTextStep - 24.0) < 0.1,
                 $"Consecutive text-to-text line spacing invariance violated: step is {textToTextStep:F2} DIPs, expected 24.0 DIPs");
 
-            // 3. Math -> Text transition (Line 5->6): step contracts to 21.98 DIPs (-2.02 DIPs)
-            // because BaselineAlignment.Center on math containers shifts text glyphs down by ~2.02 DIPs within the 24.0 line box.
+            // 3. Math -> Text transition (Line 5->6): with LineHeight isolated inside math containers, step stays ~24.0 DIPs
             double mathToTextStep = lineTops[5] - lineTops[4];
-            Console.WriteLine($"[CHALLENGER-M1-2] Math->Text boundary step (Line 5->6): {mathToTextStep:F2} DIPs (contraction delta: {mathToTextStep - 24.0:F2} DIPs)");
-            Assert(Math.Abs(mathToTextStep - 21.98) < 0.2,
-                $"Math->Text transition step mismatch: expected ~21.98 DIPs, got {mathToTextStep:F2} DIPs");
+            Console.WriteLine($"[CHALLENGER-M1-2] Math->Text boundary step (Line 5->6): {mathToTextStep:F2} DIPs (delta: {mathToTextStep - 24.0:F2} DIPs)");
+            Assert(Math.Abs(mathToTextStep - 24.0) < 0.5,
+                $"Math->Text transition step mismatch: expected ~24.0 DIPs, got {mathToTextStep:F2} DIPs");
 
             // 4. Invariant line box test:
-            // Multiline paragraph height: 7 lines with math line box + baseline shift ~ 170.0 DIPs
-            Console.WriteLine($"[CHALLENGER-M1-2] Multiline paragraph DesiredSize.Height={rtb.DesiredSize.Height:F2} DIPs (nominal 7*24=168.0, with baseline offset ~170.0 DIPs)");
-            Assert(Math.Abs(rtb.DesiredSize.Height - 170.0) < 2.0,
-                $"Total paragraph height violated: expected ~170.0 DIPs, got {rtb.DesiredSize.Height:F2} DIPs");
+            // Multiline paragraph height: 7 lines * 24.0 = 168.0 DIPs (allow RichTextBox border variance within [166.0, 172.0])
+            Console.WriteLine($"[CHALLENGER-M1-2] Multiline paragraph DesiredSize.Height={rtb.DesiredSize.Height:F2} DIPs (nominal 7*24=168.0 DIPs)");
+            Assert(rtb.DesiredSize.Height >= 166.0 && rtb.DesiredSize.Height <= 172.0,
+                $"Total paragraph height violated: expected within [166.0, 172.0] DIPs, got {rtb.DesiredSize.Height:F2} DIPs");
 
             // Verify visual boundaries of math borders inside the paragraph
             var uics = para.Inlines.OfType<InlineUIContainer>().ToList();
@@ -4265,8 +4440,8 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
                 Assert(border.ActualWidth > 0 && border.ActualHeight > 0, "Math container must have non-zero dimensions");
 
                 // Check margin calibration
-                Assert(border.Margin.Top == -1.0 && border.Margin.Bottom == 1.0,
-                    $"Border margin must be (1, -1.0, 1, 1.0), got ({border.Margin.Top}, {border.Margin.Bottom})");
+                Assert(border.Margin.Top == 0.8 && border.Margin.Bottom == -0.8,
+                    $"Border margin must be (1, 0.8, 1, -0.8), got ({border.Margin.Top}, {border.Margin.Bottom})");
             }
 
             // Check non-collision: Math container visual bottom on Line i must not exceed Line i+1 baseline/text bottom
@@ -4312,12 +4487,12 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             double[] expectedHeadingFontSizes = new double[] { 26.0, 20.0, 17.0, 15.0, 13.5, 12.5 };
             double[] expectedOffsets = new double[]
             {
-                Math.Round(26.0 * (-1.0 / 15.0), 1), // -1.7
-                Math.Round(20.0 * (-1.0 / 15.0), 1), // -1.3
-                Math.Round(17.0 * (-1.0 / 15.0), 1), // -1.1
-                Math.Round(15.0 * (-1.0 / 15.0), 1), // -1.0
-                Math.Round(13.5 * (-1.0 / 15.0), 1), // -0.9
-                Math.Round(12.5 * (-1.0 / 15.0), 1)  // -0.8
+                Math.Round(26.0 * (0.8 / 15.0), 1), // 1.4
+                Math.Round(20.0 * (0.8 / 15.0), 1), // 1.1
+                Math.Round(17.0 * (0.8 / 15.0), 1), // 0.9
+                Math.Round(15.0 * (0.8 / 15.0), 1), // 0.8
+                Math.Round(13.5 * (0.8 / 15.0), 1), // 0.7
+                Math.Round(12.5 * (0.8 / 15.0), 1)  // 0.7
             };
 
             var headingHeights = new List<double>();
@@ -4415,8 +4590,8 @@ MDPlus v1.09 expands the hyper-fast native Windows reader with universal text su
             foreach (var u in nestedUics)
             {
                 var b = (Border)u.Child;
-                Assert(Math.Abs(b.Margin.Top - (-1.7)) < 0.01 && Math.Abs(b.Margin.Bottom - 1.7) < 0.01,
-                    $"Nested heading math must inherit H1 font size and have margin (-1.7, 1.7), got ({b.Margin.Top}, {b.Margin.Bottom})");
+                Assert(Math.Abs(b.Margin.Top - 1.4) < 0.01 && Math.Abs(b.Margin.Bottom - (-1.4)) < 0.01,
+                    $"Nested heading math must inherit H1 font size and have margin (1.4, -1.4), got ({b.Margin.Top}, {b.Margin.Bottom})");
             }
 
             // =====================================================================

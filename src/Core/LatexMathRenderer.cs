@@ -187,11 +187,12 @@ namespace MDPlus.Core
                     ToolTip = "$$\n" + latex + "\n$$",
                     Child = scrollViewer
                 };
+                TextBlock.SetLineHeight(border, double.NaN);
                 return border;
             }
             else
             {
-                double vOffset = Math.Round(effectiveFontSize * (-1.0 / 15.0), 1);
+                double vOffset = Math.Round(effectiveFontSize * (0.8 / 15.0), 1);
                 var container = new Border
                 {
                     Background = Brushes.Transparent,
@@ -201,6 +202,7 @@ namespace MDPlus.Core
                     ToolTip = "$" + latex + "$",
                     Child = mathContent
                 };
+                TextBlock.SetLineHeight(container, double.NaN);
                 return container;
             }
         }
@@ -308,7 +310,7 @@ namespace MDPlus.Core
 
                 if (hasTextFont && hasMathFont)
                 {
-                    double vShift = Math.Round(fontSize * (1.8 / 14.5), 1);
+                    double vShift = Math.Round(fontSize * (0.8 / 15.0), 1);
                     foreach (var child in panel.Children)
                     {
                         if (child is TextBlock tb && Equals(tb.FontFamily, MathFont))

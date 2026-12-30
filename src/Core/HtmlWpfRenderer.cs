@@ -37,7 +37,8 @@ namespace MDPlus.Core
             HtmlInline html,
             ThemePalette palette,
             Action<string>? onNavigate = null,
-            Func<MarkdownInline, Inline?>? convertChild = null)
+            Func<MarkdownInline, Inline?>? convertChild = null,
+            double ambientFontSize = 15.0)
         {
             if (html == null) return new Run();
 
@@ -50,6 +51,8 @@ namespace MDPlus.Core
             {
                 case "kbd":
                 {
+                    double kbdFontSize = Math.Max(9.0, Math.Round(ambientFontSize * (12.0 / 15.0), 1));
+                    double kbdVOffset = Math.Round(ambientFontSize * (1.7 / 15.0), 1);
                     var keyBorder = new Border
                     {
                         Background = isDark ? new SolidColorBrush(Color.FromRgb(33, 38, 45)) : new SolidColorBrush(Color.FromRgb(243, 244, 246)),
@@ -57,15 +60,17 @@ namespace MDPlus.Core
                         BorderThickness = new Thickness(1, 1, 1, 2), // 3D keycap effect
                         CornerRadius = new CornerRadius(4),
                         Padding = new Thickness(6, 1, 6, 2),
-                        Margin = new Thickness(2, -1.0, 2, 1.0),
+                        Margin = new Thickness(2, kbdVOffset, 2, -kbdVOffset),
                         VerticalAlignment = VerticalAlignment.Center
                     };
+                    TextBlock.SetLineHeight(keyBorder, double.NaN);
 
                     var textBlock = new TextBlock
                     {
                         Text = html.Content,
                         FontFamily = new FontFamily("Cascadia Code, Consolas, monospace"),
-                        FontSize = 12,
+                        FontSize = kbdFontSize,
+                        LineHeight = double.NaN,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = isDark ? new SolidColorBrush(Color.FromRgb(201, 209, 217)) : new SolidColorBrush(Color.FromRgb(36, 41, 47)),
                         VerticalAlignment = VerticalAlignment.Center
@@ -167,6 +172,8 @@ namespace MDPlus.Core
 
                 case "code":
                 {
+                    double codeFontSize = Math.Max(10.0, Math.Round(ambientFontSize * (13.0 / 15.0), 1));
+                    double codeVOffset = Math.Round(ambientFontSize * (1.7 / 15.0), 1);
                     var codeBorder = new Border
                     {
                         Background = palette?.CodeBg ?? Brushes.Transparent,
@@ -174,14 +181,16 @@ namespace MDPlus.Core
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(3),
                         Padding = new Thickness(5, 1, 5, 1),
-                        Margin = new Thickness(2, -1.0, 2, 1.0),
+                        Margin = new Thickness(2, codeVOffset, 2, -codeVOffset),
                         VerticalAlignment = VerticalAlignment.Center
                     };
+                    TextBlock.SetLineHeight(codeBorder, double.NaN);
                     var codeText = new TextBlock
                     {
                         Text = html.Content,
                         FontFamily = new FontFamily("Cascadia Code, Consolas, Courier New, monospace"),
-                        FontSize = 13,
+                        FontSize = codeFontSize,
+                        LineHeight = double.NaN,
                         Foreground = fgBrush,
                         VerticalAlignment = VerticalAlignment.Center
                     };
